@@ -6,6 +6,7 @@ async function fiscal() {
       month: "2-digit",
     }).format(new Date());
   const selected = qs().get("month") || current;
+  const previous = new Date(Date.UTC(Number(current.slice(0, 4)), Number(current.slice(5)) - 2, 1)).toISOString().slice(0, 7);
   const path = "/api/admin/fiscal?month=" + encodeURIComponent(selected);
   v.innerHTML = loading();
   try {
@@ -59,6 +60,11 @@ async function fiscal() {
       )
       .join("");
     v.innerHTML =
+      '<div class="panel"><h3>Месечен отчет за картови плащания (БОРИКА)</h3>' +
+      '<p>Само успешни реални онлайн плащания. Предходният месец е готов за изтегляне от първо число. Сумите са преди банкови комисиони.</p>' +
+      '<form id="cardReport"><label for="cardMonth">Месец за картовия отчет</label><input type="month" id="cardMonth" value="' + esc(previous) + '" required max="' + esc(current) + '"><button class="btn">Изтегли XML за БОРИКА</button></form>' +
+      '<h4>Обединено банково извлечение</h4><p>Избери всички разархивирани дневни XML файлове от Пощенска банка за месеца. Обединяват се записите за виртуален ПОС V6200750 по дата на изплащане, с действителните комисиони. Провери дали си включил всички дневни извлечения.</p>' +
+      '<form id="bankReport"><label for="bankFiles">Дневни банкови XML файлове</label><input id="bankFiles" type="file" accept=".xml" multiple required><button class="btn">Обедини банковите XML</button></form><p id="bankResult" role="status"></p></div>' +
       '<div class="panel"><form id="fiscalMonth"><label for="fy">Отчетен месец</label><input type="month" id="fy" value="' +
       esc(selected) +
       '" required> <button class="btn">Покажи</button></form>' +
@@ -111,6 +117,27 @@ async function fiscal() {
       );
       fiscal();
     };
+    $("#cardReport").onsubmit = (e) => {
+      e.preventDefault();
+      location.href = "/api/admin/fiscal?format=card-xml&month=" + encodeURIComponent($("#cardMonth").value);
+    };
+    $("#bankReport").onsubmit = async (e) => {
+      e.preventDefault();
+      const month = $("#cardMonth").value;
+      try {
+        const files = Array.from($("#bankFiles").files);
+        const result = mergeBankReports(await Promise.all(files.map(file => file.text())), month);
+        const url = URL.createObjectURL(new Blob([result.xml], { type: "application/xml;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `Consolidated_Merchant_Transaction_Report_${month}.xml`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        $("#bankResult").textContent = `Обединени ${result.count} транзакции от ${files.length} файла. Сума: ${result.amount} €. Комисиони: ${result.commission} €. Изплатено: ${result.payment} €.`;
+      } catch (error) {
+        $("#bankResult").textContent = error.message;
+      }
+    };
     v.querySelectorAll("form[data-external], form[data-rrn]").forEach(
       (form) =>
         (form.onsubmit = async (e) => {
@@ -135,6 +162,60 @@ async function fiscal() {
   } catch (e) {
     if (e.message !== "unauthorized") v.innerHTML = failed(e);
   }
+}
+
+function mergeBankReports(sources, month) {
+  if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month) || !sources.length) throw new Error("Избери месец и дневни XML файлове.");
+  const serializer = new XMLSerializer();
+  const parser = new DOMParser();
+  const documents = sources.map(source => parser.parseFromString(source, "application/xml"));
+  const read = (node, key) => node.querySelector(":scope > " + key)?.textContent.trim() || "";
+  const rows = new Map();
+  const fields = ["Amount", "Commission", "InstallmentDiscounting", "PromotionCashback", "Payment"];
+  const totals = Object.fromEntries(fields.map(key => [key, 0]));
+  const cents = (value) => {
+    if (!/^-?\d+(\.\d{1,2})?$/.test(value)) throw new Error("Невалидна сума в банковото извлечение.");
+    const result = Math.round(Number(value) * 100);
+    if (!Number.isSafeInteger(result)) throw new Error("Невалидна сума в банковото извлечение.");
+    return result;
+  };
+  for (const doc of documents) {
+    if (doc.querySelector("parsererror") || doc.doctype || doc.documentElement.tagName !== "CPaymentAdvice" || doc.querySelector("MerchantInfo > Bulstat")?.textContent.trim() !== "208817102" || doc.querySelector("MerchantInfo > AccountCurrency")?.textContent.trim() !== "978") throw new Error("Файлът не е очакваното банково XML извлечение в евро за дружеството.");
+    for (const row of doc.querySelectorAll("Transactions > Transaction")) {
+      if (read(row, "TerminalNumber") !== "V6200750") continue;
+      const date = read(row, "PaymentDate");
+      if (!date.startsWith(month + "-")) continue;
+      const id = read(row, "ID");
+      if (!id) throw new Error("Липсва идентификатор на транзакция.");
+      const copy = row.cloneNode(true);
+      copy.removeAttribute("SEQ");
+      const fingerprint = serializer.serializeToString(copy);
+      if (rows.has(id) && rows.get(id).fingerprint !== fingerprint) throw new Error("Има различни записи за една и съща транзакция.");
+      rows.set(id, { row, fingerprint, doc });
+    }
+  }
+  if (!rows.size) throw new Error("Няма транзакции за избрания месец и виртуалния ПОС.");
+  const entries = [...rows.values()].sort((a, b) => read(a.row, "PaymentDate").localeCompare(read(b.row, "PaymentDate")) || read(a.row, "Timestamp").localeCompare(read(b.row, "Timestamp")));
+  const output = entries[0].doc.cloneNode(true);
+  const account = output.querySelector("MerchantInfo > AccountNumber")?.textContent.trim();
+  const target = output.querySelector("Transactions");
+  const total = output.querySelector("Total");
+  if (!target || !total || !account) throw new Error("Липсват данни в банковото извлечение.");
+  target.replaceChildren();
+  for (const [i, entry] of entries.entries()) {
+    if (entry.doc.querySelector("MerchantInfo > AccountNumber")?.textContent.trim() !== account) throw new Error("Извлеченията са за различни банкови сметки.");
+    const row = output.importNode(entry.row, true);
+    row.setAttribute("SEQ", i + 1);
+    target.appendChild(row);
+    for (const key of fields) totals[key] += cents(read(row, key));
+  }
+  totals.Commission = -totals.Commission;
+  for (const key of [...fields, "Count"]) {
+    const node = total.querySelector(":scope > " + key);
+    if (!node) throw new Error("Липсва поле в банковия сбор.");
+    node.textContent = key === "Count" ? rows.size : (totals[key] / 100).toFixed(2);
+  }
+  return { xml: '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(output.documentElement), count: rows.size, amount: (totals.Amount / 100).toFixed(2), commission: (totals.Commission / 100).toFixed(2), payment: (totals.Payment / 100).toFixed(2) };
 }
 
 // Loaded after the shared admin shell and before its authenticated first render.

@@ -184,4 +184,15 @@ check(
     file.headers.get("Content-Disposition")?.includes("1000000001.pdf") ===
       true,
 );
+const attempt = { bookingId: b1.id, terminal: "V6200750", nonce: "test", currency: "978", breakdown: {}, amountCents: 1800 };
+await env.db.insert(schema.cardPayments).values([
+  { ...attempt, id: "live-1", orderNo: "100001", mode: "live", status: "paid", resolvedAt: new Date("2026-11-18T15:55:27Z"), rrn: "632212329503" },
+  { ...attempt, id: "test-1", orderNo: "100002", mode: "test", status: "paid", resolvedAt: new Date("2026-11-18T15:55:27Z") },
+  { ...attempt, id: "failed-1", orderNo: "100003", mode: "live", status: "failed", resolvedAt: new Date("2026-11-18T15:55:27Z") },
+  { ...attempt, id: "next-1", orderNo: "100004", mode: "live", status: "paid", resolvedAt: new Date("2026-11-30T22:00:00Z") },
+]);
+const cardDownload = await request("month=2026-11&format=card-xml");
+const cardXml = await cardDownload.text();
+check("Месечният картов XML съдържа само реално потвърдените плащания за месеца по българско време", cardDownload.status === 200 && cardXml.includes("<Count>1</Count>") && cardXml.includes("<Amount>18.00</Amount>") && cardXml.includes("632212329503") && !cardXml.includes("test-1") && !cardXml.includes("failed-1") && !cardXml.includes("next-1"));
+check("Празен месец има валиден отчет", (await (await request("month=2026-10&format=card-xml")).text()).includes("<Count>0</Count>"));
 await finish();
