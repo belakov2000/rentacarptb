@@ -1,5 +1,5 @@
 import type { cardPayments } from "../db/schema.js";
-import { localStamp, money, seller } from "./fiscal.js";
+import { localStamp, money, seller, SHOP } from "./fiscal.js";
 
 type CardPayment = Pick<typeof cardPayments.$inferSelect, "id" | "bookingId" | "terminal" | "orderNo" | "amountCents" | "currency" | "approval" | "rrn" | "intRef" | "tranDate" | "cardBrand" | "resolvedAt">;
 
@@ -37,7 +37,7 @@ export function monthlyCardXml(month: string, rows: CardPayment[]) {
     '  ' + field("Title", "Месечна справка за успешни картови плащания през сайта"),
     '  ' + field("PeriodStart", month + "-01"),
     '  ' + field("PeriodEnd", month + "-" + lastDay),
-    '  <MerchantInfo>' + field("Name", seller.name) + field("Bulstat", seller.eik) + '</MerchantInfo>',
+    '  <MerchantInfo>' + field("Name", seller.name) + field("Bulstat", seller.eik) + field("ElectronicShopNumber", SHOP) + '</MerchantInfo>',
     '  ' + field("Note", "Справка от сайта. Банковите комисиони, изплатени суми и банкови сторно операции се сверяват по извлеченията на банката."),
     '  <Transactions>', ...transactions, '  </Transactions>',
     '  <Total>', '    ' + field("Count", rows.length),

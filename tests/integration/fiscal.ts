@@ -195,4 +195,5 @@ const cardDownload = await request("month=2026-11&format=card-xml");
 const cardXml = await cardDownload.text();
 check("Месечният картов XML съдържа само реално потвърдените плащания за месеца по българско време", cardDownload.status === 200 && cardXml.includes("<Count>1</Count>") && cardXml.includes("<Amount>18.00</Amount>") && cardXml.includes("632212329503") && !cardXml.includes("test-1") && !cardXml.includes("failed-1") && !cardXml.includes("next-1"));
 check("Празен месец има валиден отчет", (await (await request("month=2026-10&format=card-xml")).text()).includes("<Count>0</Count>"));
+check("Месечният картов XML съдържа номера на електронния магазин", cardXml.includes("<ElectronicShopNumber>RF0008363</ElectronicShopNumber>"));
 await finish();

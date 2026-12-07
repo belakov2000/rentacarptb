@@ -61,6 +61,7 @@ async function fiscal() {
       .join("");
     v.innerHTML =
       '<div class="panel"><h3>Месечен отчет за картови плащания (БОРИКА)</h3>' +
+      '<p>Електронен магазин № ' + esc(d.shop) + '</p>' +
       '<p>Само успешни реални онлайн плащания. Предходният месец е готов за изтегляне от първо число. Сумите са преди банкови комисиони.</p>' +
       '<form id="cardReport"><label for="cardMonth">Месец за картовия отчет</label><input type="month" id="cardMonth" value="' + esc(previous) + '" required max="' + esc(current) + '"><button class="btn">Изтегли XML за БОРИКА</button></form>' +
       '<h4>Обединено банково извлечение</h4><p>Избери всички разархивирани дневни XML файлове от Пощенска банка за месеца. Обединяват се записите за виртуален ПОС V6200750 по дата на изплащане, с действителните комисиони. Провери дали си включил всички дневни извлечения.</p>' +
@@ -126,7 +127,7 @@ async function fiscal() {
       const month = $("#cardMonth").value;
       try {
         const files = Array.from($("#bankFiles").files);
-        const result = mergeBankReports(await Promise.all(files.map(file => file.text())), month);
+        const result = mergeBankReports(await Promise.all(files.map(file => file.text())), month, d.shop);
         const url = URL.createObjectURL(new Blob([result.xml], { type: "application/xml;charset=utf-8" }));
         const link = document.createElement("a");
         link.href = url;
@@ -164,8 +165,9 @@ async function fiscal() {
   }
 }
 
-function mergeBankReports(sources, month) {
+function mergeBankReports(sources, month, shop) {
   if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month) || !sources.length) throw new Error("Избери месец и дневни XML файлове.");
+  if (!/^RF\d{7}$/.test(shop || "")) throw new Error("Липсва валиден номер на електронния магазин.");
   const serializer = new XMLSerializer();
   const parser = new DOMParser();
   const documents = sources.map(source => parser.parseFromString(source, "application/xml"));
@@ -232,7 +234,7 @@ function mergeBankReports(sources, month) {
     node.textContent = key === "Count" ? rows.size : format(totals[key]);
   }
   const title = output.querySelector("CPaymentAdvice > Title");
-  if (title) title.textContent = `Обобщено месечно извлечение за картови плащания онлайн — ${month} (по предоставени банкови извлечения)`;
+  if (title) title.textContent = `Обобщено месечно извлечение за картови плащания онлайн — ${month} — електронен магазин № ${shop} (по предоставени банкови извлечения)`;
   return { xml: '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(output.documentElement), count: rows.size, amount: format(totals.Amount), commission: format(totals.Commission), payment: format(totals.Payment) };
 }
 

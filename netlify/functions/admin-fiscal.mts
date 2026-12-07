@@ -177,6 +177,7 @@ export default async function handler(req: Request) {
     .orderBy(desc(fiscalSales.issuedAt));
   return json({
     month,
+    shop: SHOP,
     orders: result.orders.map((o) => ({
       order: o.snapshot.order,
       amount: o.snapshot.amount,
