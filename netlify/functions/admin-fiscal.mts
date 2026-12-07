@@ -6,6 +6,7 @@ import {
   fiscalSales,
   payments,
   bookings,
+  cardPayments,
 } from "../../db/schema.js";
 import { json, requireAdmin } from "../../server/auth.js";
 import {
@@ -22,6 +23,7 @@ import {
   deliverFiscal,
 } from "../../server/fiscal.js";
 import { fiscalPdf } from "../../server/fiscal-pdf.js";
+import { monthlyCardXml } from "../../server/monthly-card-report.js";
 
 const attachment = (bytes: Uint8Array, mime: string, filename: string) =>
   new Response(new Uint8Array(bytes), {
@@ -152,6 +154,10 @@ export default async function handler(req: Request) {
   }
   const month = q.get("month") || "";
   if (!validMonth(month)) return json({ error: "Избери отчетен месец." }, 400);
+  if (q.get("format") === "card-xml") {
+    const rows = await db.select().from(cardPayments).where(sql`${cardPayments.mode} = 'live' AND ${cardPayments.status} = 'paid' AND to_char((${cardPayments.resolvedAt} at time zone 'UTC') at time zone 'Europe/Sofia','YYYY-MM') = ${month}`).orderBy(cardPayments.resolvedAt, cardPayments.id);
+    return attachment(new TextEncoder().encode(monthlyCardXml(month, rows)), "application/xml; charset=utf-8", `BORICA_Web_Payments_${month}.xml`);
+  }
   const result = await report(month);
   if (q.get("format") === "xml") {
     if (result.issues.length || !result.orders.length)
