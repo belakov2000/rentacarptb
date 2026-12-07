@@ -173,9 +173,10 @@ function mergeBankReports(sources, month) {
   const rows = new Map();
   const fields = ["Amount", "Commission", "InstallmentDiscounting", "PromotionCashback", "Payment"];
   const totals = Object.fromEntries(fields.map(key => [key, 0]));
-  const cents = (value) => {
-    if (!/^-?\d+(\.\d{1,2})?$/.test(value)) throw new Error("Невалидна сума в банковото извлечение.");
-    const result = Math.round(Number(value) * 100);
+  // Older Postbank reports use mills (three decimal places) and a positive total commission.
+  const mills = (value) => {
+    if (!/^-?\d+(\.\d{1,3})?$/.test(value)) throw new Error("Невалидна сума в банковото извлечение.");
+    const result = Math.round(Number(value) * 1000);
     if (!Number.isSafeInteger(result)) throw new Error("Невалидна сума в банковото извлечение.");
     return result;
   };
@@ -196,7 +197,8 @@ function mergeBankReports(sources, month) {
   }
   if (!rows.size) throw new Error("Няма транзакции за избрания месец и виртуалния ПОС.");
   const entries = [...rows.values()].sort((a, b) => read(a.row, "PaymentDate").localeCompare(read(b.row, "PaymentDate")) || read(a.row, "Timestamp").localeCompare(read(b.row, "Timestamp")));
-  const output = entries[0].doc.cloneNode(true);
+  const template = entries[entries.length - 1].doc;
+  const output = template.cloneNode(true);
   const account = output.querySelector("MerchantInfo > AccountNumber")?.textContent.trim();
   const target = output.querySelector("Transactions");
   const total = output.querySelector("Total");
@@ -207,15 +209,31 @@ function mergeBankReports(sources, month) {
     const row = output.importNode(entry.row, true);
     row.setAttribute("SEQ", i + 1);
     target.appendChild(row);
-    for (const key of fields) totals[key] += cents(read(row, key));
+    for (const key of fields) {
+      const value = read(row, key);
+      if (!value && key === "PromotionCashback") continue;
+      totals[key] += mills(value);
+    }
   }
-  totals.Commission = -totals.Commission;
+  const templateCommission = mills(read(template.querySelector("Total"), "Commission"));
+  const templateRowCommission = [...template.querySelectorAll("Transactions > Transaction")].reduce((sum, row) => sum + mills(read(row, "Commission")), 0);
+  if (templateCommission !== templateRowCommission && templateCommission !== -templateRowCommission) throw new Error("Несъвместим сбор на банковите комисиони.");
+  const negativeCommission = templateRowCommission ? templateCommission === -templateRowCommission : !!template.querySelector("Total > PromotionCashback");
+  if (negativeCommission) totals.Commission = -totals.Commission;
+  const format = (value) => (value / 1000).toFixed(value % 10 ? 3 : 2);
   for (const key of [...fields, "Count"]) {
-    const node = total.querySelector(":scope > " + key);
+    let node = total.querySelector(":scope > " + key);
+    if (!node && key === "PromotionCashback") {
+      if (!totals[key]) continue;
+      node = output.createElement(key);
+      total.insertBefore(node, total.querySelector("Payment"));
+    }
     if (!node) throw new Error("Липсва поле в банковия сбор.");
-    node.textContent = key === "Count" ? rows.size : (totals[key] / 100).toFixed(2);
+    node.textContent = key === "Count" ? rows.size : format(totals[key]);
   }
-  return { xml: '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(output.documentElement), count: rows.size, amount: (totals.Amount / 100).toFixed(2), commission: (totals.Commission / 100).toFixed(2), payment: (totals.Payment / 100).toFixed(2) };
+  const title = output.querySelector("CPaymentAdvice > Title");
+  if (title) title.textContent = `Обобщено месечно извлечение за картови плащания онлайн — ${month} (по предоставени банкови извлечения)`;
+  return { xml: '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(output.documentElement), count: rows.size, amount: format(totals.Amount), commission: format(totals.Commission), payment: format(totals.Payment) };
 }
 
 // Loaded after the shared admin shell and before its authenticated first render.
