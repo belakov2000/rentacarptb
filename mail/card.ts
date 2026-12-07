@@ -40,7 +40,6 @@ export const CT: Record<Lang, Record<string, string>> = {
     "days": "дн.",
     "renty10": "Скидка (10% от стоимости аренды)",
     "card": "Скидка при оплате картой (10% от стоимости аренды)",
-    "cardNone": "не добавляется: скидка 10% уже применена; скидки не суммируются, применяется большая",
     "seats": "Детское кресло",
     "chains": "Цепи противоскольжения",
     "second_driver": "Второй (дополнительный) водитель",
@@ -53,8 +52,8 @@ export const CT: Record<Lang, Record<string, string>> = {
     "paid": "Оплаченная сумма",
     "currency": "Валюта",
     "deposit": "Залог {dep} не входит в онлайн-оплату. Он возвращается и вносится отдельно при получении автомобиля.",
-    "linkSubj": "Ссылка для оплаты картой — скидка 10% на аренду",
-    "linkIntro": "Ваше бронирование подтверждено. Вы можете оплатить всю аренду онлайн картой со скидкой 10% на аренду (на доставку и дополнительные услуги скидка не распространяется).",
+    "linkSubj": "Ссылка для оплаты картой",
+    "linkIntro": "Ваше бронирование подтверждено. Вы можете оплатить всю аренду онлайн картой.",
     "linkBtn": "Оплатить картой",
     "linkValid": "Ссылка предназначена только для этого бронирования и действует до {until} (по болгарскому времени), но не позже времени получения автомобиля.",
     "linkSafe": "Данные карты вводятся только на защищённой странице БОРИКА. Не отправляйте их по email или телефону.",
@@ -103,11 +102,10 @@ export const CT: Record<Lang, Record<string, string>> = {
   bg: {
     title: "Плащане с карта онлайн", hi: "Здравейте, {name}!", booking: "Резервация", car: "Автомобил", pickup: "Получаване", dropoff: "Връщане",
     rent: "Наем: {days} × {unit}", day: "ден", days: "дни", renty10: "Отстъпка RENTY10 (10% от наема)", card: "Отстъпка за плащане с карта (10% от наема)",
-    cardNone: "не се добавя – вече е приложена RENTY10 (10%); отстъпките не се комбинират, прилага се по-голямата",
     seats: "Детско столче", chains: "Вериги за сняг", second_driver: "Втори (допълнителен) водач", delivery: "Доставка до адрес", return: "Връщане от адрес", abroad: "Пътуване в чужбина",
     noDisc: "без отстъпка", totalBefore: "Сума по резервацията", pay: "Сума за плащане с карта", paid: "Платена сума", currency: "Валута",
     deposit: "Гаранционният депозит от {dep} не е включен в онлайн плащането. Той е възвръщаем и се предоставя отделно при получаване на автомобила.",
-    linkSubj: "Връзка за плащане с карта – 10% отстъпка от наема", linkIntro: "Резервацията ви е потвърдена. Можете да платите целия наем онлайн с карта с 10% отстъпка от наема (доставката и допълнителните услуги са без отстъпка).",
+    linkSubj: "Връзка за плащане с карта", linkIntro: "Резервацията ви е потвърдена. Можете да платите целия наем онлайн с карта.",
     linkBtn: "Плащане с карта", linkValid: "Връзката е само за тази резервация и важи до {until} (българско време), но не след часа за получаване на автомобила.",
     linkSafe: "Данните на картата се въвеждат само на защитената страница на БОРИКА – не ги изпращайте по имейл или телефон.",
     paidSubj: "Потвърждение за плащане с карта", paidIntro: "Получихме вашето плащане с карта. Благодарим!",
@@ -134,11 +132,10 @@ export const CT: Record<Lang, Record<string, string>> = {
   en: {
     title: "Online card payment", hi: "Hello {name},", booking: "Booking", car: "Car", pickup: "Pick-up", dropoff: "Return",
     rent: "Rental: {days} × {unit}", day: "day", days: "days", renty10: "RENTY10 discount (10% of the rental)", card: "Card payment discount (10% of the rental)",
-    cardNone: "not added – RENTY10 (10%) is already applied; discounts are not combined, the higher one applies",
     seats: "Child seat", chains: "Snow chains", second_driver: "Second (additional) driver", delivery: "Delivery to address", return: "Collection from address", abroad: "Travel abroad",
     noDisc: "no discount", totalBefore: "Booking amount", pay: "Amount to pay by card", paid: "Amount paid", currency: "Currency",
     deposit: "The security deposit of {dep} is not included in the online payment. It is refundable and is provided separately when you pick up the car.",
-    linkSubj: "Card payment link – 10% off the rental", linkIntro: "Your booking is confirmed. You can pay the full rental online by card with 10% off the rental (delivery and additional services are not discounted).",
+    linkSubj: "Card payment link", linkIntro: "Your booking is confirmed. You can pay the full rental online by card.",
     linkBtn: "Pay by card", linkValid: "The link is only for this booking and is valid until {until} (Bulgarian time), but not after the pick-up time.",
     linkSafe: "Card details are entered only on the secure BORICA page – never send them by email or phone.",
     paidSubj: "Card payment confirmation", paidIntro: "We have received your card payment. Thank you!",
@@ -164,11 +161,10 @@ export const CT: Record<Lang, Record<string, string>> = {
   de: {
     title: "Online-Kartenzahlung", hi: "Hallo {name},", booking: "Buchung", car: "Fahrzeug", pickup: "Abholung", dropoff: "Rückgabe",
     rent: "Miete: {days} × {unit}", day: "Tag", days: "Tage", renty10: "Rabatt RENTY10 (10 % der Miete)", card: "Rabatt für Kartenzahlung (10 % der Miete)",
-    cardNone: "wird nicht hinzugefügt – RENTY10 (10 %) ist bereits angewendet; Rabatte werden nicht kombiniert, es gilt der höhere",
     seats: "Kindersitz", chains: "Schneeketten", second_driver: "Zweiter (zusätzlicher) Fahrer", delivery: "Lieferung an Adresse", return: "Abholung von Adresse", abroad: "Auslandsfahrt",
     noDisc: "ohne Rabatt", totalBefore: "Buchungsbetrag", pay: "Betrag für die Kartenzahlung", paid: "Bezahlter Betrag", currency: "Währung",
     deposit: "Die Kaution von {dep} ist nicht in der Online-Zahlung enthalten. Sie ist erstattungsfähig und wird separat bei der Abholung des Fahrzeugs hinterlegt.",
-    linkSubj: "Link zur Kartenzahlung – 10 % Rabatt auf die Miete", linkIntro: "Ihre Buchung ist bestätigt. Sie können die gesamte Miete online per Karte mit 10 % Rabatt auf die Miete bezahlen (Lieferung und Zusatzleistungen sind nicht rabattiert).",
+    linkSubj: "Link zur Kartenzahlung", linkIntro: "Ihre Buchung ist bestätigt. Sie können die gesamte Miete online per Karte bezahlen.",
     linkBtn: "Mit Karte bezahlen", linkValid: "Der Link gilt nur für diese Buchung und bis {until} (bulgarische Zeit), jedoch nicht nach der Abholzeit.",
     linkSafe: "Kartendaten werden nur auf der sicheren BORICA-Seite eingegeben – senden Sie sie niemals per E-Mail oder Telefon.",
     paidSubj: "Bestätigung der Kartenzahlung", paidIntro: "Wir haben Ihre Kartenzahlung erhalten. Vielen Dank!",
@@ -201,10 +197,10 @@ export function breakdownRows(bd: Breakdown, lang: string): [string, string, str
   const cur = bd.currency;
   const rows: [string, string, string][] = [[t("rent", { days: `${bd.days} ${bd.days === 1 ? t("day") : t("days")}`, unit: money(bd.unitCents, cur) }), money(bd.rentCents, cur), ""]];
   if (bd.renty10Cents) rows.push([t("renty10"), "−" + money(bd.renty10Cents, cur), ""]);
-  rows.push(bd.cardDiscountCents ? [t("card"), "−" + money(bd.cardDiscountCents, cur), ""] : [t("card"), money(0, cur), t("cardNone")]);
+  if (bd.cardDiscountCents) rows.push([t("card"), "−" + money(bd.cardDiscountCents, cur), ""]);
   for (const l of bd.extras) {
     const label = t(l.code) + (l.code === "delivery" || l.code === "return" ? ` (${String(l.km).replace(".", ",")} km)` : l.code === "seats" && bd.days ? ` × ${(l.qty || 0) / bd.days}` : l.country ? ` – ${l.country.toUpperCase()}` : "");
-    rows.push([label, money(l.cents, cur), t("noDisc")]);
+    rows.push([label, money(l.cents, cur), bd.cardPctCents || bd.renty10Cents ? t("noDisc") : ""]);
   }
   rows.push([t("pay"), money(bd.payCents, cur), ""]);
   return rows;

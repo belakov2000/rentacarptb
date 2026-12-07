@@ -126,18 +126,18 @@ const dr = await decide(A.id, "confirm", { actor: "owner-link", notify: true });
 const linkMail = lastMail(/Връзка за плащане с карта/);
 const tk = linkMail && tokenFrom(linkMail.html);
 check("3.1 След потвърждението клиентът получава писмо с връзка за плащане за тази резервация", dr.ok && !!linkMail && linkMail.to === A.email && !!tk && tk[0] === A.id, linkMail?.subject);
-check("3.2 Писмото: наем 75 €, отстъпка −7,50 €, услуги без отстъпка, 81,50 € за плащане и отделен депозит 100 €",
-  !!linkMail && /75,00 €/.test(linkMail.html) && /−7,50 €/.test(linkMail.html) && /81,50 €/.test(linkMail.html) && /без отстъпка/.test(linkMail.html) && /депозит от 100 € не е включен/.test(linkMail.html));
+check("3.2 Писмото: наем 75 €, услуги 14 €, 89,00 € за плащане и отделен депозит 100 €",
+  !!linkMail && /75,00 €/.test(linkMail.html) && !/−7,50 €/.test(linkMail.html) && /89,00 €/.test(linkMail.html) && /депозит от 100 € не е включен/.test(linkMail.html));
 const [, TOK] = tk || ["", ""];
 const links0 = await t.db.select().from(schema.cardPaymentLinks).where(eq(schema.cardPaymentLinks.bookingId, A.id));
 check("3.3 В базата е само хешът на ключа от връзката, със срок 48 ч.", links0.length === 1 && links0[0].tokenHash !== TOK && /^[a-f0-9]{64}$/.test(links0[0].tokenHash) && Math.abs(links0[0].expiresAt.getTime() - Date.now() - 48 * 3600_000) < 60_000 && !!links0[0].sentAt);
 const decisionMail = lastMail(/потвърдена/);
-check("3.4 Писмото за потвърждение споменава отделната връзка за плащане с карта", !!decisionMail && /С карта онлайн – 10% отстъпка от наема/.test(decisionMail.html) && /защитена връзка/.test(decisionMail.html));
+check("3.4 Писмото за потвърждение споменава отделната връзка за плащане с карта", !!decisionMail && /С карта онлайн/.test(decisionMail.html) && /защитена връзка/.test(decisionMail.html));
 check("3.5 Страницата на клиента показва „Очаква плащане“", (statusView(await row(A.id)) as any).card?.state === "awaiting");
 
 // ===== 4. Достъп до връзката =====
 let p = await page(A.id, TOK);
-check("4.1 Валидна връзка: разбивка, сума 81,50 €, депозитът не е включен, тестов банер, без Referer", p.status === 200 && /Наем: 3 дни × 25,00 €/.test(p.html) && /81,50 €/.test(p.html) && /не е включен в онлайн плащането/.test(p.html) && /ТЕСТОВА СРЕДА/.test(p.html) && p.headers.get("Referrer-Policy") === "same-origin" && /noindex/.test(p.headers.get("X-Robots-Tag") || ""));
+check("4.1 Валидна връзка: разбивка, сума 89,00 €, депозитът не е включен, тестов банер, без Referer", p.status === 200 && /Наем: 3 дни × 25,00 €/.test(p.html) && /89,00 €/.test(p.html) && /не е включен в онлайн плащането/.test(p.html) && /ТЕСТОВА СРЕДА/.test(p.html) && p.headers.get("Referrer-Policy") === "same-origin" && /noindex/.test(p.headers.get("X-Robots-Tag") || ""));
 check("4.2 Грешен ключ → 410", (await page(A.id, "a".repeat(64))).status === 410);
 const B = await booking();
 check("4.3 Ключ от друга резервация → 410", (await page(B.id, TOK)).status === 410);
@@ -159,14 +159,14 @@ check("5.2 Име на кирилица → формулярът с грешка
 p = await page(A.id, TOK, { ...HOLDER, amount: "0.01", AMOUNT: "0.01" } as any);
 const F = fieldsIn(p.html);
 const merchantPub = loadPublicKey(merchantTest.publicKey)!;
-check("5.3 Подписан формуляр към тестовия адрес на БОРИКА: терминал V6200750, MID 9200203803, 81.50 EUR (сумата от браузъра се игнорира)",
-  p.status === 200 && p.html.includes('action="https://3dsgate-dev.borica.bg/cgi-bin/cgi_link"') && F.TERMINAL === "V6200750" && F.MERCHANT === "9200203803" && F.AMOUNT === "81.50" && F.CURRENCY === "EUR" && F.TRTYPE === "1" && /^\d{6}$/.test(F.ORDER), JSON.stringify({ T: F.TERMINAL, A: F.AMOUNT }));
+check("5.3 Подписан формуляр към тестовия адрес на БОРИКА: терминал V6200750, MID 9200203803, 89.00 EUR (сумата от браузъра се игнорира)",
+  p.status === 200 && p.html.includes('action="https://3dsgate-dev.borica.bg/cgi-bin/cgi_link"') && F.TERMINAL === "V6200750" && F.MERCHANT === "9200203803" && F.AMOUNT === "89.00" && F.CURRENCY === "EUR" && F.TRTYPE === "1" && /^\d{6}$/.test(F.ORDER), JSON.stringify({ T: F.TERMINAL, A: F.AMOUNT }));
 check("5.4 P_SIGN е валиден подпис с тестовия частен ключ (не с реалния)", verifyMac(macString(MAC_REQUEST["1"], F), F.P_SIGN, merchantPub) && !verifyMac(macString(MAC_REQUEST["1"], F), F.P_SIGN, loadPublicKey(merchantLive.publicKey)!));
 check("5.5 M_INFO: име на латиница, имейл и адрес; AD.CUST_BOR_ORDER_ID = ORDER + номер на резервацията",
   JSON.parse(Buffer.from(F.M_INFO, "base64").toString()).cardholderName === "IVAN IVANOV" && F["AD.CUST_BOR_ORDER_ID"] === `${F.ORDER}PTB${A.id.slice(0, 6).toUpperCase()}`);
 check("5.6 Формулярът не съдържа частния ключ", !p.html.includes("PRIVATE KEY") && !p.html.includes(merchantTest.privateKey.split("\n")[1]));
 let at = await attempts(A.id);
-check("5.7 Записан е един опит: redirected, 8150 цента, EUR, тестов режим", at.length === 1 && at[0].status === "redirected" && at[0].amountCents === 8150 && at[0].currency === "EUR" && at[0].mode === "test" && at[0].nonce === F.NONCE);
+check("5.7 Записан е един опит: redirected, 8900 цента, EUR, тестов режим", at.length === 1 && at[0].status === "redirected" && at[0].amountCents === 8900 && at[0].currency === "EUR" && at[0].mode === "test" && at[0].nonce === F.NONCE);
 bank.reply = (q) => sign({ ACTION: "3", RC: "-40", TERMINAL: "V6200750", TRTYPE: "90", ORDER: q.get("ORDER")!, TRAN_TRTYPE: "1", CURRENCY: "USD", TIMESTAMP: "20261112102000", NONCE: q.get("NONCE")! });
 p = await page(A.id, TOK, HOLDER);
 check("5.8 Повторно натискане, докато плащането е в процес → „Има започнато плащане“, без втори опит", p.status === 409 && /Има започнато плащане/.test(p.html) && (await attempts(A.id)).length === 1);
@@ -207,16 +207,16 @@ br = await backref(okResp);
 const a1 = await row(A.id);
 at = await attempts(A.id);
 check("7.1 Проверен успешен отговор → „Плащането е успешно“; CARDHOLDERINFO е показано", br.status === 200 && /Плащането е успешно/.test(br.html) && /Info from issuer/.test(br.html));
-check("7.2 Резервацията е платена; статусът остава „потвърдена“; договорената сума е 81,50 € с ред за отстъпката",
-  !!a1.cardPaidAt && a1.cardPaymentId === at[0].id && a1.status === "confirmed" && a1.totalCents === 8150 && a1.total === "81,50 €" && (a1.priceCheck as any).server.lines.some((l: any) => l.code === "card_discount" && l.cents === -750));
+check("7.2 Резервацията е платена; статусът остава „потвърдена“; договорената сума е 89,00 € без ред за отстъпката",
+  !!a1.cardPaidAt && a1.cardPaymentId === at[0].id && a1.status === "confirmed" && a1.totalCents === 8900 && a1.total === "89,00 €" && !(a1.priceCheck as any).server.lines.some((l: any) => l.code === "card_discount"));
 const P1 = await pays(A.id);
-check("7.3 Плащането е в „Плащания“: получено, с карта, 8150, RRN", P1.length === 1 && P1[0].status === "received" && P1[0].method === "card" && P1[0].amountCents === 8150 && P1[0].txnId === "612345678901" && /ТЕСТ/.test(P1[0].note));
+check("7.3 Плащането е в „Плащания“: получено, с карта, 8900, RRN", P1.length === 1 && P1[0].status === "received" && P1[0].method === "card" && P1[0].amountCents === 8900 && P1[0].txnId === "612345678901" && /ТЕСТ/.test(P1[0].note));
 const cm = lastMail(/Потвърждение за плащане с карта/);
 check("7.4 Имейл до клиента: номер, автомобил, дати, разбивка, платена сума, валута, дата и референция, депозит, „не е фактура“",
-  !!cm && cm.to === A.email && cm.html.includes(A.id.slice(0, 6).toUpperCase()) && /Volkswagen Golf/.test(cm.html) && cm.html.includes(A.pickup) && cm.html.includes(A.dropoff) && /−7,50 €/.test(cm.html) && /81,50 €/.test(cm.html) && />EUR</.test(cm.html)
+  !!cm && cm.to === A.email && cm.html.includes(A.id.slice(0, 6).toUpperCase()) && /Volkswagen Golf/.test(cm.html) && cm.html.includes(A.pickup) && cm.html.includes(A.dropoff) && !/−7,50 €/.test(cm.html) && /89,00 €/.test(cm.html) && />EUR</.test(cm.html)
   && /12\.11\.2026 12:25:30/.test(cm.html) && /612345678901/.test(cm.html) && /S12345/.test(cm.html) && /депозит от 100 € не е включен/.test(cm.html) && /не е фактура, касов бон или банков документ/.test(cm.html) && /\+359877748693/.test(cm.html));
 const om = lastMail(/Платено с карта/);
-check("7.5 Известие до собственика с [ТЕСТ], сумата и връзка към панела", !!om && /\[ТЕСТ\]/.test(om.subject) && /81,50 €/.test(om.subject) && /admin\/bookings\//.test(om.html));
+check("7.5 Известие до собственика с [ТЕСТ], сумата и връзка към панела", !!om && /\[ТЕСТ\]/.test(om.subject) && /89,00 €/.test(om.subject) && /admin\/bookings\//.test(om.html));
 check("7.6 Писмото до клиента не обещава нови условия за анулиране или възстановяване", !!cm && !/анулир|възстанов|refund|cancel/i.test(cm.html));
 const sentBefore = mail.sent.length;
 br = await backref(okResp);
@@ -228,15 +228,15 @@ p = await page(A.id, TOK, HOLDER);
 check("7.9 POST след плащане не създава нов опит", (await attempts(A.id)).length === 1 && /вече е получено/.test(p.html));
 check("7.10 Страницата на клиента: „Платено“", (statusView(await row(A.id)) as any).card?.state === "paid");
 
-// ===== 8. RENTY10 и 10% за карта не се комбинират =====
+// ===== 8. RENTY10 остава валиден, картова отстъпка няма =====
 const R10 = await booking({}, [...LINES, { code: "discount", cents: -750 }]);
 const bdR = breakdown(R10)!;
 check("8.1 С RENTY10: отстъпка за карта 0, сумата е сумата по резервацията (8150), услугите – без отстъпка", bdR.renty10Cents === 750 && bdR.cardDiscountCents === 0 && bdR.payCents === 8150 && bdR.extrasCents === 1400);
-check("8.2 Разбивката обяснява, че отстъпките не се комбинират", breakdownRows(bdR, "bg").some((x) => /не се комбинират/.test(x[2])) && breakdownRows(bdR, "en").some((x) => /not combined/.test(x[2])) && breakdownRows(bdR, "de").some((x) => /nicht kombiniert/.test(x[2])));
+check("8.2 Разбивката показва само приложената отстъпка RENTY10", breakdownRows(bdR, "bg").some((x) => /RENTY10/.test(x[0])) && !breakdownRows(bdR, "bg").some((x) => /Отстъпка за плащане с карта/.test(x[0])));
 const bdA = breakdown(B)!;
-check("8.3 Без RENTY10: 10% само от наема (750), не от доставката и столчетата", bdA.cardDiscountCents === 750 && bdA.payCents === 8900 - 750 && bdA.depositCents === 10000);
+check("8.3 Без RENTY10: пълна цена без картова отстъпка", bdA.cardDiscountCents === 0 && bdA.payCents === 8900 && bdA.depositCents === 10000);
 const odd = await booking({}, [{ code: "rent", cents: 2333, qty: 1, unitCents: 2333 }]);
-check("8.4 Закръгляне до цент: 10% от 23,33 € = 2,33 €", breakdown(odd)!.cardDiscountCents === 233 && breakdown(odd)!.payCents === 2100);
+check("8.4 Пълна сума 23,33 €", breakdown(odd)!.cardDiscountCents === 0 && breakdown(odd)!.payCents === 2333);
 const manual = await booking({ totalCents: 9999 });
 check("8.5 Сума, различна от сървърната разбивка (ръчна промяна / удължаване) → без автоматично плащане", breakdown(manual) === null);
 const legacy = await booking({ priceCheckStatus: "match" });
@@ -632,7 +632,7 @@ check("10.3 POST от друг сайт (без Origin) → 403", ar.status === 
   check("10.3f При работеща конфигурация не се връща диагностика", okc.available && !("diagnostics" in okc));
 }
 ar = await adminCall("GET", undefined, `?booking=${B.id}`);
-check("10.4 Администратор: среда, имена на променливите (без стойности), сума", ar.status === 200 && ar.json.config.available && ar.json.config.mode === "test" && ar.json.config.variables.includes("BORICA_TEST_PRIVATE_KEY") && !JSON.stringify(ar.json).includes("PRIVATE KEY-----") && ar.json.breakdown.payCents === 8150);
+check("10.4 Администратор: среда, имена на променливите (без стойности), сума", ar.status === 200 && ar.json.config.available && ar.json.config.mode === "test" && ar.json.config.variables.includes("BORICA_TEST_PRIVATE_KEY") && !JSON.stringify(ar.json).includes("PRIVATE KEY-----") && ar.json.breakdown.payCents === 8900);
 const pend = await booking({ status: "pending", stage: "review" });
 ar = await adminCall("POST", { bookingId: pend.id, action: "send_link" });
 check("10.5 Връзка за неподвърдена резервация → отказ", ar.status === 409 && ar.json.block === "state");
@@ -689,7 +689,7 @@ await backref(respFor(FG1));
 const gp = await pays(G.id), ga = await attempts(G.id);
 check("12.1 Второ одобрено плащане: записано (парите са получени), отбелязано като второ, клиентът получава едно потвърждение",
   gp.length === 2 && ga.filter((x: any) => x.duplicate).length === 1 && mailsTo(G.email, /Потвърждение за плащане/) === 1 && !!lastMail(/ДВОЙНО ПЛАЩАНЕ/));
-check("12.2 Договорената сума е намалена само веднъж", (await row(G.id)).totalCents === 8150);
+check("12.2 Договорената сума е запазена", (await row(G.id)).totalCents === 8900);
 
 // ===== 13. Вече получени плащания по наема =====
 {
@@ -747,11 +747,11 @@ check("12.2 Договорената сума е намалена само ве�
   await pay(X.id, "deposit", "50");
   const brO = await backref(respFor(FO));
   const po = await pays(X.id);
-  check("13.12 Валидно банково плащане след въведен аванс → записано (2 получени записа), резервацията е платена", /Плащането е успешно/.test(brO.html) && !!(await row(X.id)).cardPaidAt && po.filter((p: any) => p.status === "received").length === 2 && po.some((p: any) => p.method === "card" && p.amountCents === 8150 && /НАДПЛАЩАНЕ/.test(p.note)));
+  check("13.12 Валидно банково плащане след въведен аванс → записано (2 получени записа), резервацията е платена", /Плащането е успешно/.test(brO.html) && !!(await row(X.id)).cardPaidAt && po.filter((p: any) => p.status === "received").length === 2 && po.some((p: any) => p.method === "card" && p.amountCents === 8900 && /НАДПЛАЩАНЕ/.test(p.note)));
   const om2 = lastMail(/Платено с карта/)!;
   check("13.13 Собственикът е предупреден: [НАДПЛАЩАНЕ] и получената преди това сума 50 €", /\[НАДПЛАЩАНЕ\]/.test(om2.subject) && /възможно надплащане/.test(om2.html) && /50,00 €/.test(om2.html) && (await ev(X.id, "card.overpaid")) === 1);
   const gO = (await adminCall("GET", undefined, `?booking=${X.id}`)).json;
-  check("13.14 Админ панелът показва надплащането (50 €) – нищо не е скрито", gO.money.overpaidCents === 5000 && gO.money.receivedCents === 13150);
+  check("13.14 Админ панелът показва надплащането (50 €) – нищо не е скрито", gO.money.overpaidCents === 5000 && gO.money.receivedCents === 13900);
   check("13.15 Клиентът получава обичайното потвърждение за плащането", mailsTo((await row(X.id)).email, /Потвърждение за плащане/) === 1);
   // Получаването на очаквано плащане (admin: expected → received) също се вижда при започването
   ({ X, xt } = await withLink());
@@ -851,7 +851,7 @@ check("12.2 Договорената сума е намалена само ве�
   const F2 = fieldsIn((await page(X.id, xt[1])).html);
   await t.q("update card_payments set status = 'unknown', created_at = now() - interval '2 hours' where id = $1", [a.id]);
   await t.q("insert into email_log (kind, dedupe_key, booking_id, recipient, status, attempts) values ('owner-card-unknown', $1, $2, 're***@abv.bg', 'failed', 1)", ["owner-card-unknown:" + a.id, X.id]);
-  bank.reply = (q) => sign({ ACTION: "0", RC: "00", APPROVAL: "S12345", TERMINAL: "V6200750", TRTYPE: "90", TRAN_TRTYPE: "1", AMOUNT: "81.50", CURRENCY: "EUR", ORDER: q.get("ORDER")!, RRN: "612345678999", INT_REF: "97E2F39EFCA1CAF9", TIMESTAMP: "20261116150400", NONCE: q.get("NONCE")! });
+  bank.reply = (q) => sign({ ACTION: "0", RC: "00", APPROVAL: "S12345", TERMINAL: "V6200750", TRTYPE: "90", TRAN_TRTYPE: "1", AMOUNT: "89.00", CURRENCY: "EUR", ORDER: q.get("ORDER")!, RRN: "612345678999", INT_REF: "97E2F39EFCA1CAF9", TIMESTAMP: "20261116150400", NONCE: q.get("NONCE")! });
   check("14.9 „Неизвестен“ опит, потвърден като платен при повторната проверка", (await adminCall("POST", { bookingId: X.id, action: "check" })).json.results[0] === "paid" && !!(await row(X.id)).cardPaidAt && !F2.ORDER);
   await due(a.id);
   const n4 = um().length;

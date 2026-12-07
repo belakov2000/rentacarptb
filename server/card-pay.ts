@@ -1,4 +1,4 @@
-// Плащане с карта онлайн – 10% отстъпка от наема (виртуален ПОС на БОРИКА; протоколът е в server/borica.ts).
+// Плащане с карта онлайн (виртуален ПОС на БОРИКА; протоколът е в server/borica.ts).
 //
 // Процес: клиентът избира „Плащане с карта онлайн“ в заявката → собственикът потвърждава окончателно (decide() в
 // server/booking-actions.ts) → клиентът получава имейл със защитена връзка /pay/:id?k=… за конкретната резервация, с ограничен срок →
@@ -7,9 +7,7 @@
 // Плащане се записва САМО след проверен подпис на БОРИКА и съвпадение на терминал, поръчка, NONCE, сума и валута с опита.
 // Връщането на клиента на сайта само по себе си не е доказателство.
 //
-// Сума: целият наем по сървърната цена на резервацията (bookings.price_check.server) − 10% от наема. Доставката, връщането
-// от адрес и допълнителните услуги не получават отстъпка. RENTY10 (също 10% от наема) не се комбинира: прилага се по-голямата
-// отстъпка, т.е. при използван RENTY10 отстъпка за карта не се добавя. Гаранционният депозит (100 €) не влиза в плащането.
+// Сума: целият наем по сървърната цена на резервацията (bookings.price_check.server). Прилага се записаната цена, включително валиден RENTY10. Гаранционният депозит (100 €) не влиза в плащането.
 //
 // Конфигурация (само environment variables на сървъра, отделни за тестова и реална среда):
 //   Deploy Preview / branch deploy / netlify dev → САМО BORICA_TEST_* и тестовият адрес на БОРИКА; BORICA_LIVE_* не се четат.
@@ -37,7 +35,7 @@ type Booking = typeof bookings.$inferSelect;
 type Attempt = typeof cardPayments.$inferSelect;
 type Link = typeof cardPaymentLinks.$inferSelect;
 
-export const CARD = { pct: 10, linkTtlMs: 48 * 3600_000 };
+export const CARD = { pct: 0, linkTtlMs: 48 * 3600_000 };
 export const MERCH_NAME = "Rent a Car PTB";
 export const MERCH_URL = "https://rentacar-ptb.com";
 // Валутата на цените на сайта. Терминалът работи в една валута (т. 2.1) – ако настроената валута е друга, плащането е недостъпно
@@ -324,7 +322,7 @@ export async function applyResult(attemptId: string, f: Fields, source: "backref
           .update(bookings)
           .set({
             cardPaidAt: now, cardPaymentId: a.id, updatedAt: now,
-            ...(bd.cardDiscountCents && total != null ? { totalCents: total, total: fmtCents(total), priceCheck: { ...snap, server: { ...snap.server, lines, totalCents: total }, card: { pct: CARD.pct, discountCents: bd.cardDiscountCents } } } : {}),
+            ...(bd.cardDiscountCents && total != null ? { totalCents: total, total: fmtCents(total), priceCheck: { ...snap, server: { ...snap.server, lines, totalCents: total }, card: { pct: Math.round(bd.cardPctCents * 100 / bd.rentCents), discountCents: bd.cardDiscountCents } } } : {}),
           })
           .where(eq(bookings.id, b.id))
           .returning();

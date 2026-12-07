@@ -1,4 +1,4 @@
-// DOM: опцията „Плащане с карта онлайн — 10% отстъпка от наема“ в кратката форма на четирите езика.
+// DOM: опцията „Плащане с карта онлайн“ в кратката форма на четирите езика.
 // npm install --no-save happy-dom embedded-postgres@17.5.0-beta.15 esbuild
 // TEST_USE_PGLITE=1 node tests/e2e/run.mjs tests/browser/card-option-dom.mjs
 // Опцията се показва само когато сървърът отчете настроено плащане (/api/availability → cardPayment). Тук отговорът се подменя
@@ -28,6 +28,7 @@ for(const [lang,card] of [['bg',true],['en',true],['de',true],['ru',true],['bg',
  await poll(()=>!$('#card-choice').hidden);
  check(lang+': card option visible when configured',!$('#card-choice').hidden);
  check(lang+': option text translated',$('#card-choice b').textContent.trim()===TXT[lang]);
+ check(lang+': no card payment promotion',!$('#card-choice').textContent.includes('10%')&&!$('#card-choice').textContent.includes('10 %'));
  check(lang+': explains deposit without exposing the promotion code',!/RENTY10/.test($('#card-choice small').textContent)&&/(?:100 €|€100)/.test($('#card-choice small').textContent));
  check(lang+': cash option still offered',!!$('input[name=pay2][value=cash]'));
  const ci=$('input[name=pay2][value=card]');ci.checked=true;ci.dispatchEvent(new w.Event('change',{bubbles:true}));
